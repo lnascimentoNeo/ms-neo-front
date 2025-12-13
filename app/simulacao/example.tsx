@@ -7,6 +7,8 @@ import { useSimulacaoCredenciados } from '../../hooks/useSimulacaoCredenciados';
 import { useLogSimulacao } from '../../hooks/useLogSimulacao';
 import { useSimulacaoCredito } from '../../hooks/useSimulacaoCredito';
 import { useSimularPropostaWebservice } from '../../hooks/useSimularPropostaWebservice';
+import { useSimulacaoDocumentos } from '../../hooks/useSimulacaoDocumentos';
+import { useSimulacaoCreditoStatus } from '../../hooks/useSimulacaoCreditoStatus';
 
 export default function SimulacaoExample() {
   const { data: convenios, fetchConvenios } = useConvenios();
@@ -15,6 +17,9 @@ export default function SimulacaoExample() {
   const { enviarLog } = useLogSimulacao();
   const { create: salvarSimulacao, data: simulacaoCredito } = useSimulacaoCredito();
   const { data: wsData, loading: wsLoading, error: wsError, simulate: simulateWs } = useSimularPropostaWebservice();
+  const { itens: documentos, listar: listarDocumentos, upload: uploadDocumento, download: downloadDocumento, error: docError, loading: docLoading } =
+    useSimulacaoDocumentos();
+  const { resumo, statusCode, fetchResumo } = useSimulacaoCreditoStatus();
 
   const [convenioId, setConvenioId] = useState<number>(1);
   const [matricula, setMatricula] = useState('MAT01');
@@ -33,6 +38,8 @@ export default function SimulacaoExample() {
   const [email, setEmail] = useState('teste@example.com');
   const [tipoConta, setTipoConta] = useState('ContaCorrente');
   const [tipoPessoa, setTipoPessoa] = useState('Fisica');
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [tipoDocumento, setTipoDocumento] = useState('ccb');
 
   useEffect(() => {
     fetchConvenios();
@@ -65,6 +72,10 @@ export default function SimulacaoExample() {
     if (simulacao[0]?.valor_parcela) {
       setValorParcelaWs(simulacao[0].valor_parcela);
     }
+    if (simulacaoCredito?.simulacao_credito_id) {
+      await listarDocumentos(convenioId, simulacaoCredito.simulacao_credito_id);
+      await fetchResumo(convenioId, simulacaoCredito.simulacao_credito_id);
+    }
   };
 
   const handleSimularWs = async () => {
@@ -84,6 +95,12 @@ export default function SimulacaoExample() {
       valorLiberado,
       prazo,
     });
+  };
+
+  const handleUploadDocumento = async () => {
+    if (!arquivo || !simulacaoCredito?.simulacao_credito_id) return;
+    await uploadDocumento(convenioId, simulacaoCredito.simulacao_credito_id, arquivo, tipoDocumento);
+    setArquivo(null);
   };
 
   const margemValor = useMemo(() => {
@@ -245,6 +262,54 @@ export default function SimulacaoExample() {
         <div className="border rounded p-3">
           <h2 className="font-semibold">Simulação salva</h2>
           <p>ID: {simulacaoCredito.simulacao_credito_id}</p>
+          {statusCode !== null && <p>Status: {statusCode}</p>}
+          {resumo && (
+            <div className="text-sm text-slate-700 space-y-1">
+              <div>Matrícula: {resumo.matricula}</div>
+              <div>CPF: {resumo.cpf}</div>
+              <div>Prazo: {resumo.prazo}</div>
+              <div>Parcela: {resumo.valorParcela}</div>
+              <div>Valor liberado: {resumo.valorLiberado}</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {simulacaoCredito?.simulacao_credito_id && (
+        <div className="border rounded p-3 space-y-2 bg-slate-50">
+          <h2 className="font-semibold">Documentos da simulação</h2>
+          <div className="flex gap-2 items-center">
+            <input type="file" onChange={(e) => setArquivo(e.target.files?.[0] || null)} className="border rounded p-1" />
+            <input value={tipoDocumento} onChange={(e) => setTipoDocumento(e.target.value)} className="border rounded p-2 w-40" />
+            <button onClick={handleUploadDocumento} className="bg-teal-600 text-white px-4 py-2 rounded">
+              {docLoading ? 'Enviando...' : 'Enviar documento'}
+            </button>
+            <button
+              onClick={() => listarDocumentos(convenioId, simulacaoCredito.simulacao_credito_id)}
+              className="bg-slate-700 text-white px-3 py-2 rounded"
+            >
+              Atualizar lista
+            </button>
+          </div>
+          {docError && <p className="text-red-600 text-sm">{docError}</p>}
+          <div className="space-y-2">
+            {documentos.map((doc) => (
+              <div key={doc.id} className="flex items-center justify-between bg-white border rounded p-2">
+                <div>
+                  <div className="font-semibold">{doc.nome_original || doc.tipo}</div>
+                  <div className="text-xs text-slate-600">
+                    {doc.tipo} · {doc.tamanho}
+                  </div>
+                </div>
+                <button
+                  onClick={() => downloadDocumento(convenioId, doc.id)}
+                  className="bg-blue-600 text-white px-3 py-1 rounded"
+                >
+                  Download
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
