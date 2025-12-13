@@ -5,12 +5,14 @@ import { useConvenios } from '../../hooks/useConvenios';
 import { useMargens } from '../../hooks/useMargens';
 import { useSimulacaoCredenciados } from '../../hooks/useSimulacaoCredenciados';
 import { useLogSimulacao } from '../../hooks/useLogSimulacao';
+import { useSimulacaoCredito } from '../../hooks/useSimulacaoCredito';
 
 export default function SimulacaoExample() {
   const { data: convenios, fetchConvenios } = useConvenios();
   const { data: margemResp, loading: loadingMargem, fetchMargens, error: margemError } = useMargens();
   const { data: simulacao, loading: simLoading, simulate, error: simError } = useSimulacaoCredenciados();
   const { enviarLog } = useLogSimulacao();
+  const { create: salvarSimulacao, data: simulacaoCredito } = useSimulacaoCredito();
 
   const [convenioId, setConvenioId] = useState<number>(1);
   const [matricula, setMatricula] = useState('MAT01');
@@ -38,6 +40,15 @@ export default function SimulacaoExample() {
       valor_liberado: valorLiberado,
       tipo: 'operacao',
     }).catch(() => undefined);
+    await salvarSimulacao(convenioId, {
+      matricula,
+      prazo,
+      valor_parcela: simulacao[0]?.valor_parcela ?? 0,
+      valor_liberado: valorLiberado,
+      taxa_juros: simulacao[0]?.taxaJuros ?? undefined,
+      cet_mensal: simulacao[0]?.taxa ?? undefined,
+      cet_anual: simulacao[0]?.taxaAnual ?? undefined,
+    });
   };
 
   const margemValor = useMemo(() => {
@@ -128,6 +139,13 @@ export default function SimulacaoExample() {
               {item.valor_liberado !== undefined && <div>Valor liberado: {item.valor_liberado}</div>}
             </div>
           ))}
+        </div>
+      )}
+
+      {simulacaoCredito?.simulacao_credito_id && (
+        <div className="border rounded p-3">
+          <h2 className="font-semibold">Simulação salva</h2>
+          <p>ID: {simulacaoCredito.simulacao_credito_id}</p>
         </div>
       )}
     </div>
