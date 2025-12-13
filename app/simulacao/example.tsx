@@ -9,6 +9,7 @@ import { useSimulacaoCredito } from '../../hooks/useSimulacaoCredito';
 import { useSimularPropostaWebservice } from '../../hooks/useSimularPropostaWebservice';
 import { useSimulacaoDocumentos } from '../../hooks/useSimulacaoDocumentos';
 import { useSimulacaoCreditoStatus } from '../../hooks/useSimulacaoCreditoStatus';
+import { useConfia } from '../../hooks/useConfia';
 
 export default function SimulacaoExample() {
   const { data: convenios, fetchConvenios } = useConvenios();
@@ -40,6 +41,11 @@ export default function SimulacaoExample() {
   const [tipoPessoa, setTipoPessoa] = useState('Fisica');
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [tipoDocumento, setTipoDocumento] = useState('ccb');
+  const { enviarCcb, consultarStatus, baixarAssinado, checarBiometria, loading: confiaLoading, error: confiaError, lastResponse } = useConfia();
+  const [cpfConfia, setCpfConfia] = useState('12345678901');
+  const [ccbBase64, setCcbBase64] = useState('');
+  const [operacaoId, setOperacaoId] = useState<number>(1);
+  const [chaveBiometria, setChaveBiometria] = useState('');
 
   useEffect(() => {
     fetchConvenios();
@@ -101,6 +107,28 @@ export default function SimulacaoExample() {
     if (!arquivo || !simulacaoCredito?.simulacao_credito_id) return;
     await uploadDocumento(convenioId, simulacaoCredito.simulacao_credito_id, arquivo, tipoDocumento);
     setArquivo(null);
+  };
+
+  const handleEnviarCcb = async () => {
+    if (!simulacaoCredito?.simulacao_credito_id) return;
+    await enviarCcb(convenioId, simulacaoCredito.simulacao_credito_id, cpfConfia, ccbBase64);
+  };
+
+  const handleConsultarStatusConfia = async () => {
+    if (!simulacaoCredito?.simulacao_credito_id) return;
+    await consultarStatus(convenioId, simulacaoCredito.simulacao_credito_id);
+  };
+
+  const handleBaixarAssinada = async () => {
+    if (!simulacaoCredito?.simulacao_credito_id) return;
+    const resp = await baixarAssinado(convenioId, simulacaoCredito.simulacao_credito_id);
+    if (resp?.documento) {
+      await listarDocumentos(convenioId, simulacaoCredito.simulacao_credito_id);
+    }
+  };
+
+  const handleBiometria = async () => {
+    await checarBiometria(convenioId, operacaoId, chaveBiometria);
   };
 
   const margemValor = useMemo(() => {
@@ -310,6 +338,53 @@ export default function SimulacaoExample() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {simulacaoCredito?.simulacao_credito_id && (
+        <div className="border rounded p-3 bg-white space-y-3">
+          <h2 className="font-semibold">Confia (CCB e biometria)</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span>CPF (Confia)</span>
+              <input value={cpfConfia} onChange={(e) => setCpfConfia(e.target.value)} className="border rounded p-2" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span>Operação ID (para biometria)</span>
+              <input type="number" value={operacaoId} onChange={(e) => setOperacaoId(Number(e.target.value))} className="border rounded p-2" />
+            </label>
+            <label className="flex flex-col gap-1 col-span-2">
+              <span>Base64 da CCB</span>
+              <textarea value={ccbBase64} onChange={(e) => setCcbBase64(e.target.value)} className="border rounded p-2 min-h-[80px]" />
+            </label>
+            <label className="flex flex-col gap-1 col-span-2">
+              <span>Chave biometria</span>
+              <input value={chaveBiometria} onChange={(e) => setChaveBiometria(e.target.value)} className="border rounded p-2" />
+            </label>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={handleEnviarCcb} className="bg-indigo-700 text-white px-3 py-2 rounded">
+              {confiaLoading ? 'Enviando...' : 'Enviar CCB'}
+            </button>
+            <button onClick={handleConsultarStatusConfia} className="bg-slate-800 text-white px-3 py-2 rounded">
+              Consultar status Confia
+            </button>
+            <button onClick={handleBaixarAssinada} className="bg-emerald-700 text-white px-3 py-2 rounded">
+              Baixar CCB assinada
+            </button>
+            <button onClick={handleBiometria} className="bg-orange-600 text-white px-3 py-2 rounded">
+              Verificar biometria
+            </button>
+          </div>
+          {confiaError && <p className="text-red-600 text-sm">{confiaError}</p>}
+          {lastResponse && (
+            <div className="text-xs text-slate-700 bg-slate-50 border rounded p-2">
+              <div>Status: {lastResponse.status ? 'OK' : 'Falha'}</div>
+              {lastResponse.code && <div>Código: {lastResponse.code}</div>}
+              {lastResponse.msg && <div>Mensagem: {lastResponse.msg}</div>}
+              {lastResponse.transactionId && <div>Transação: {lastResponse.transactionId}</div>}
+            </div>
+          )}
         </div>
       )}
 
