@@ -6,6 +6,7 @@ import { useMargens } from '../../hooks/useMargens';
 import { useSimulacaoCredenciados } from '../../hooks/useSimulacaoCredenciados';
 import { useLogSimulacao } from '../../hooks/useLogSimulacao';
 import { useSimulacaoCredito } from '../../hooks/useSimulacaoCredito';
+import { useSimularPropostaWebservice } from '../../hooks/useSimularPropostaWebservice';
 
 export default function SimulacaoExample() {
   const { data: convenios, fetchConvenios } = useConvenios();
@@ -13,13 +14,25 @@ export default function SimulacaoExample() {
   const { data: simulacao, loading: simLoading, simulate, error: simError } = useSimulacaoCredenciados();
   const { enviarLog } = useLogSimulacao();
   const { create: salvarSimulacao, data: simulacaoCredito } = useSimulacaoCredito();
+  const { data: wsData, loading: wsLoading, error: wsError, simulate: simulateWs } = useSimularPropostaWebservice();
 
   const [convenioId, setConvenioId] = useState<number>(1);
   const [matricula, setMatricula] = useState('MAT01');
+  const [creId, setCreId] = useState(1);
   const [proId, setProId] = useState(1);
   const [proCod, setProCod] = useState(1);
   const [valorLiberado, setValorLiberado] = useState(1000);
   const [prazo, setPrazo] = useState(12);
+  const [valorParcelaWs, setValorParcelaWs] = useState(100);
+  const [banco, setBanco] = useState('001');
+  const [agencia, setAgencia] = useState('0001');
+  const [conta, setConta] = useState('12345');
+  const [digito, setDigito] = useState('6');
+  const [telefone, setTelefone] = useState('1133333333');
+  const [celular, setCelular] = useState('11999999999');
+  const [email, setEmail] = useState('teste@example.com');
+  const [tipoConta, setTipoConta] = useState('ContaCorrente');
+  const [tipoPessoa, setTipoPessoa] = useState('Fisica');
 
   useEffect(() => {
     fetchConvenios();
@@ -48,6 +61,28 @@ export default function SimulacaoExample() {
       taxa_juros: simulacao[0]?.taxaJuros ?? undefined,
       cet_mensal: simulacao[0]?.taxa ?? undefined,
       cet_anual: simulacao[0]?.taxaAnual ?? undefined,
+    });
+    if (simulacao[0]?.valor_parcela) {
+      setValorParcelaWs(simulacao[0].valor_parcela);
+    }
+  };
+
+  const handleSimularWs = async () => {
+    await simulateWs(convenioId, {
+      matricula,
+      creId,
+      agencia,
+      banco,
+      celular,
+      conta,
+      digito,
+      email,
+      telefone,
+      tipo_conta: tipoConta,
+      tipo_pessoa: tipoPessoa,
+      valorParcela: valorParcelaWs,
+      valorLiberado,
+      prazo,
     });
   };
 
@@ -81,6 +116,11 @@ export default function SimulacaoExample() {
         </label>
 
         <label className="flex flex-col gap-1">
+          <span>Credenciado (creId)</span>
+          <input type="number" value={creId} onChange={(e) => setCreId(Number(e.target.value))} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
           <span>Produto ID</span>
           <input type="number" value={proId} onChange={(e) => setProId(Number(e.target.value))} className="border rounded p-2" />
         </label>
@@ -104,6 +144,61 @@ export default function SimulacaoExample() {
           <span>Prazo (meses)</span>
           <input type="number" value={prazo} onChange={(e) => setPrazo(Number(e.target.value))} className="border rounded p-2" />
         </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Banco</span>
+          <input value={banco} onChange={(e) => setBanco(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Agência</span>
+          <input value={agencia} onChange={(e) => setAgencia(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Conta</span>
+          <input value={conta} onChange={(e) => setConta(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Dígito</span>
+          <input value={digito} onChange={(e) => setDigito(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Telefone</span>
+          <input value={telefone} onChange={(e) => setTelefone(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Celular</span>
+          <input value={celular} onChange={(e) => setCelular(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Email</span>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Tipo de conta</span>
+          <input value={tipoConta} onChange={(e) => setTipoConta(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Tipo de pessoa</span>
+          <input value={tipoPessoa} onChange={(e) => setTipoPessoa(e.target.value)} className="border rounded p-2" />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span>Valor Parcela (WS)</span>
+          <input
+            type="number"
+            value={valorParcelaWs}
+            onChange={(e) => setValorParcelaWs(Number(e.target.value))}
+            className="border rounded p-2"
+          />
+        </label>
       </div>
 
       <div className="flex gap-3">
@@ -113,10 +208,14 @@ export default function SimulacaoExample() {
         <button onClick={handleSimular} className="bg-emerald-600 text-white px-4 py-2 rounded">
           {simLoading ? 'Simulando...' : 'Simular Credenciados'}
         </button>
+        <button onClick={handleSimularWs} className="bg-blue-600 text-white px-4 py-2 rounded">
+          {wsLoading ? 'Simulando WS...' : 'Simular via WS'}
+        </button>
       </div>
 
       {margemError && <p className="text-red-600 text-sm">Erro margem: {margemError}</p>}
       {simError && <p className="text-red-600 text-sm">Erro simulação: {simError}</p>}
+      {wsError && <p className="text-red-600 text-sm">Erro WS: {wsError}</p>}
 
       {margemValor !== null && (
         <div className="border rounded p-3">
@@ -146,6 +245,14 @@ export default function SimulacaoExample() {
         <div className="border rounded p-3">
           <h2 className="font-semibold">Simulação salva</h2>
           <p>ID: {simulacaoCredito.simulacao_credito_id}</p>
+        </div>
+      )}
+
+      {wsData && (
+        <div className="border rounded p-3 bg-white space-y-2">
+          <h2 className="font-semibold">Retorno Webservice</h2>
+          <div>Status: {wsData.status ? 'OK' : 'Falha'}</div>
+          <div>Mensagem: {wsData.msg}</div>
         </div>
       )}
     </div>
